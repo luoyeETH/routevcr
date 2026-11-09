@@ -1,0 +1,35 @@
+# Compiled binaries
+/routevcr
+/bin/
+/dist/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test & coverage artifacts
+*.test
+*.out
+coverage.txt
+coverage.html
+cpu.prof
+mem.prof
+
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+
+# Temporary runtime files & scratch cassettes
+tmp/
+*.tmp
+*.bak
+cassettes/*.tmp
+.routevcr-tmp/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
