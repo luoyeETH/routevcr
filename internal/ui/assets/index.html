@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>routevcr — Gateway &amp; VCR Inspector</title>
+<style>
+  :root {
+    --bg: #0a0d12;
+    --surface: #11161f;
+    --surface-2: #161c28;
+    --border: #232c3b;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --ok: #3fb950;
+    --warn: #d29922;
+    --err: #f85149;
+    --purple: #bc8cff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+  .brand code {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  button {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 5px 11px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  button:hover { border-color: var(--accent); }
+  label.toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .metrics-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .stat {
+    background: var(--bg);
+    padding: 12px 18px;
+  }
+  .stat-label {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .stat-val {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 600;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  nav.tabs {
+    display: flex;
+    gap: 4px;
+    padding: 10px 20px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  nav.tabs button {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 8px 14px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  nav.tabs button.active {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+  }
+  main {
+    padding: 16px 20px 40px;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  th {
+    text-align: left;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #181f2c;
+    vertical-align: middle;
+  }
+  tbody tr:hover { background: var(--surface); }
+  tbody tr.clickable { cursor: pointer; }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .muted { color: var(--muted); }
+  .tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .tag.ok { color: var(--ok); border-color: rgba(63,185,80,0.35); }
+  .tag.warn { color: var(--warn); border-color: rgba(210,153,34,0.35); }
+  .tag.err { color: var(--err); border-color: rgba(248,81,73,0.35); }
+  .tag.info { color: var(--accent); border-color: rgba(88,166,255,0.35); }
+  .tag.vcr { color: var(--purple); border-color: rgba(188,140,255,0.35); }
+  .bar-track {
+    width: 120px;
+    height: 6px;
+    background: var(--surface-2);
+    border-radius: 3px;
+    overflow: hidden;
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  .bar-fill {
+    height: 100%;
+    background: var(--accent);
+  }
+  .bar-fill.warn { background: var(--warn); }
+  .bar-fill.err { background: var(--err); }
+  .empty {
+    padding: 36px;
+    text-align: center;
+    color: var(--muted);
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+  }
+  #drawer-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.65);
+    z-index: 50;
+    justify-content: flex-end;
+  }
+  #drawer-backdrop.open { display: flex; }
+  #drawer {
+    width: min(680px, 95vw);
+    height: 100%;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+  #drawer-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  #drawer-body {
+    flex: 1;
+    overflow: auto;
+    padding: 16px 18px;
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #c9d1d9;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span>routevcr</span>
+    <code id="meta-mode">mode: —</code>
+  </div>
+  <div class="controls">
+    <label class="toggle">
+      <input type="checkbox" id="auto-refresh" checked>
+      Auto-refresh (2s)
+    </label>
+    <button id="btn-refresh">Refresh</button>
+    <a href="/metrics" target="_blank" style="color:var(--muted);text-decoration:none;font-family:var(--mono);font-size:12px;">/metrics</a>
+  </div>
+</header>
+
+<section class="metrics-bar">
+  <div class="stat"><div class="stat-label">Traces (Buffer)</div><div class="stat-val" id="s-traces">0</div></div>
+  <div class="stat"><div class="stat-label">Total Spend (USD)</div><div class="stat-val" id="s-spend">$0.0000</div></div>
+  <div class="stat"><div class="stat-label">Healthy Providers</div><div class="stat-val" id="s-providers">0 / 0</div></div>
+  <div class="stat"><div class="stat-label">Failovers</div><div class="stat-val" id="s-failovers">0</div></div>
+  <div class="stat"><div class="stat-label">Cassettes</div><div class="stat-val" id="s-cassettes">0</div></div>
+</section>
+
+<nav class="tabs">
+  <button class="active" data-tab="traces">Live Traces</button>
+  <button data-tab="budgets">Key Budgets</button>
+  <button data-tab="providers">Providers &amp; EWMA</button>
+  <button data-tab="cassettes">VCR Cassettes</button>
+</nav>
+
+<main>
+  <section id="tab-traces" class="panel active"></section>
+  <section id="tab-budgets" class="panel"></section>
+  <section id="tab-providers" class="panel"></section>
+  <section id="tab-cassettes" class="panel"></section>
+</main>
+
+<div id="drawer-backdrop">
+  <div id="drawer">
+    <div id="drawer-head">
+      <strong id="drawer-title" class="mono">Inspector</strong>
+      <button id="drawer-close">Close</button>
+    </div>
+    <pre id="drawer-body"></pre>
+  </div>
+</div>
+
+<script>
+(function() {
+  const state = { tab: 'traces', traces: [], budgets: [], providers: [], cassettes: [] };
+
+  document.querySelectorAll('nav.tabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.tab = btn.dataset.tab;
+      document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + state.tab));
+    });
+  });
+
+  const backdrop = document.getElementById('drawer-backdrop');
+  const drawerTitle = document.getElementById('drawer-title');
+  const drawerBody = document.getElementById('drawer-body');
+  function openDrawer(title, obj) {
+    drawerTitle.textContent = title;
+    drawerBody.textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+    backdrop.classList.add('open');
+  }
+  document.getElementById('drawer-close').onclick = () => backdrop.classList.remove('open');
+  backdrop.onclick = (e) => { if (e.target === backdrop) backdrop.classList.remove('open'); };
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function statusTag(code) {
+    if (code >= 200 && code < 300) return '<span class="tag ok">' + code + '</span>';
+    if (code === 429) return '<span class="tag warn">429</span>';
+    return '<span class="tag err">' + code + '</span>';
+  }
+
+  function renderTraces() {
+    const el = document.getElementById('tab-traces');
+    if (!state.traces.length) {
+      el.innerHTML = '<div class="empty">No inference traces recorded yet. Send requests to /v1/chat/completions or /v1/messages.</div>';
+      return;
+    }
+    let rows = state.traces.map((t, idx) => {
+      const ts = t.timestamp ? new Date(t.timestamp).toLocaleTimeString() : '—';
+      const proto = t.translated ? ' <span class="tag info">x-proto</span>' : '';
+      const stream = t.stream ? ' <span class="tag">sse</span>' : '';
+      const vcr = t.vcr_status ? '<span class="tag vcr">' + esc(t.vcr_status) + '</span>' : '<span class="muted">—</span>';
+      const fo = t.failovers > 0 ? '<span class="tag warn">' + t.failovers + '</span>' : '<span class="muted">0</span>';
+      const lat = t.ttft_ms > 0 ? t.ttft_ms.toFixed(1) + ' / ' + t.latency_ms.toFixed(1) + 'ms' : t.latency_ms.toFixed(1) + 'ms';
+      return '<tr class="clickable" data-trace-idx="' + idx + '">' +
+        '<td class="mono muted">' + esc(ts) + '</td>' +
+        '<td class="mono">' + esc(t.endpoint) + stream + '</td>' +
+        '<td class="mono">' + esc(t.request_model || '—') + (t.resolved_model && t.resolved_model !== t.request_model ? ' &rarr; ' + esc(t.resolved_model) : '') + '</td>' +
+        '<td class="mono">' + esc(t.provider || '—') + proto + '</td>' +
+        '<td class="mono">' + esc(t.virtual_key || '—') + '</td>' +
+        '<td>' + vcr + '</td>' +
+        '<td>' + fo + '</td>' +
+        '<td class="mono">' + esc(lat) + '</td>' +
+        '<td class="mono">' + (t.total_tokens || 0) + '</td>' +
+        '<td class="mono">$' + Number(t.cost_usd || 0).toFixed(5) + '</td>' +
+        '<td>' + statusTag(t.status || 0) + '</td>' +
+      '</tr>';
+    }).join('');
+    el.innerHTML = '<table><thead><tr>' +
+      '<th>Time</th><th>Endpoint</th><th>Model</th><th>Provider</th><th>Key</th><th>VCR</th><th>Failovers</th><th>TTFT / Total</th><th>Tokens</th><th>Cost</th><th>Status</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table>';
+    el.querySelectorAll('tr[data-trace-idx]').forEach(tr => {
+      tr.onclick = () => {
+        const t = state.traces[Number(tr.dataset.traceIdx)];
+        openDrawer('Trace ' + (t.request_id || ''), t);
+      };
+    });
+  }
+
+  function renderBudgets() {
+    const el = document.getElementById('tab-budgets');
+    if (!state.budgets.length) {
+      el.innerHTML = '<div class="empty">No virtual-key budget activity yet.</div>';
+      return;
+    }
+    let rows = state.budgets.map(b => {
+      const pct = b.has_usd_limit && b.limit_usd > 0 ? Math.min(100, (b.used_usd / b.limit_usd) * 100) : 0;
+      const cls = b.tripped ? 'err' : (pct >= 80 ? 'warn' : '');
+      const limitStr = b.has_usd_limit ? '$' + b.limit_usd.toFixed(4) : 'unlimited';
+      const remStr = b.has_usd_limit ? '$' + b.remaining_usd.toFixed(4) : '—';
+      const bar = b.has_usd_limit ? '<span class="bar-track"><span class="bar-fill ' + cls + '" style="width:' + pct.toFixed(1) + '%"></span></span>' : '';
+      const badge = b.tripped ? '<span class="tag err">TRIPPED</span>' : '<span class="tag ok">ACTIVE</span>';
+      return '<tr>' +
+        '<td class="mono">' + esc(b.key) + '</td>' +
+        '<td class="mono">' + bar + '$' + Number(b.used_usd).toFixed(5) + ' / ' + limitStr + '</td>' +
+        '<td class="mono">' + remStr + '</td>' +
+        '<td class="mono">' + b.tokens_used + (b.tokens_limit > 0 ? ' / ' + b.tokens_limit : '') + '</td>' +
+        '<td class="mono">' + b.current_rpm + (b.limit_rpm > 0 ? '/' + b.limit_rpm : '') + ' rpm · ' + b.current_tpm + (b.limit_tpm > 0 ? '/' + b.limit_tpm : '') + ' tpm</td>' +
+        '<td class="mono">' + b.requests + ' / <span class="' + (b.rejections > 0 ? 'tag err' : 'muted') + '">' + b.rejections + '</span></td>' +
+        '<td>' + badge + '</td>' +
+      '</tr>';
+    }).join('');
+    el.innerHTML = '<table><thead><tr>' +
+      '<th>Virtual Key</th><th>Spend / Limit</th><th>Remaining</th><th>Tokens</th><th>Rolling RPM / TPM</th><th>Reqs / 429s</th><th>Breaker</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  function renderProviders() {
+    const el = document.getElementById('tab-providers');
+    if (!state.providers.length) {
+      el.innerHTML = '<div class="empty">No upstream providers configured (offline replay mode).</div>';
+      return;
+    }
+    let rows = state.providers.map(p => {
+      const stCls = p.state === 'closed' ? 'ok' : (p.state === 'half_open' ? 'warn' : 'err');
+      return '<tr>' +
+        '<td class="mono">' + esc(p.name) + '</td>' +
+        '<td class="mono">' + esc(p.type) + '</td>' +
+        '<td class="mono">' + esc(p.cost_tier) + '</td>' +
+        '<td class="mono">' + p.priority + '</td>' +
+        '<td class="mono">' + Number(p.ewma_latency_ms || 0).toFixed(1) + ' ms</td>' +
+        '<td class="mono">' + p.total_requests + ' / ' + p.total_failures + ' / ' + p.total_stalls + '</td>' +
+        '<td><span class="tag ' + stCls + '">' + esc(p.state) + '</span></td>' +
+        '<td class="mono muted">' + esc(p.last_error || '—') + '</td>' +
+      '</tr>';
+    }).join('');
+    el.innerHTML = '<table><thead><tr>' +
+      '<th>Provider</th><th>Protocol</th><th>Tier</th><th>Priority</th><th>EWMA Latency</th><th>Reqs / Errs / Stalls</th><th>Circuit</th><th>Last Error</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  function renderCassettes() {
+    const el = document.getElementById('tab-cassettes');
+    if (!state.cassettes.length) {
+      el.innerHTML = '<div class="empty">No recorded cassettes found in cassette_dir.</div>';
+      return;
+    }
+    let rows = state.cassettes.map(c => {
+      const kind = c.is_sse ? '<span class="tag vcr">SSE (' + c.chunk_count + ')</span>' : '<span class="tag">JSON</span>';
+      return '<tr class="clickable" data-cassette-key="' + esc(c.key) + '">' +
+        '<td class="mono">' + esc(c.key.slice(0, 16)) + '&hellip;</td>' +
+        '<td class="mono">' + esc(c.path) + '</td>' +
+        '<td class="mono">' + esc(c.provider || '—') + '</td>' +
+        '<td class="mono">' + esc(c.model || '—') + '</td>' +
+        '<td>' + kind + '</td>' +
+        '<td class="mono">' + c.total_tokens + '</td>' +
+        '<td class="mono">' + c.size_bytes + ' B</td>' +
+        '<td>' + statusTag(c.status) + '</td>' +
+      '</tr>';
+    }).join('');
+    el.innerHTML = '<table><thead><tr>' +
+      '<th>Cassette Key</th><th>Endpoint</th><th>Provider</th><th>Model</th><th>Type</th><th>Tokens</th><th>Size</th><th>Status</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table>';
+    el.querySelectorAll('tr[data-cassette-key]').forEach(tr => {
+      tr.onclick = async () => {
+        const key = tr.dataset.cassetteKey;
+        const resp = await fetch('/api/cassettes/' + encodeURIComponent(key));
+        const data = await resp.json();
+        openDrawer('Cassette ' + key, data);
+      };
+    });
+  }
+
+  async function refresh() {
+    try {
+      const [h, tr, bu, pr, ca] = await Promise.all([
+        fetch('/api/health').then(r => r.json()),
+        fetch('/api/traces').then(r => r.json()),
+        fetch('/api/budgets').then(r => r.json()),
+        fetch('/api/providers').then(r => r.json()),
+        fetch('/api/cassettes').then(r => r.json()),
+      ]);
+      state.traces = tr.traces || [];
+      state.budgets = bu.budgets || [];
+      state.providers = pr.providers || [];
+      state.cassettes = ca.cassettes || [];
+
+      document.getElementById('meta-mode').textContent = 'vcr: ' + (h.vcr_mode || 'passthrough');
+      document.getElementById('s-traces').textContent = state.traces.length;
+      const totalSpend = state.budgets.reduce((acc, b) => acc + Number(b.used_usd || 0), 0);
+      document.getElementById('s-spend').textContent = '$' + totalSpend.toFixed(4);
+      const healthy = state.providers.filter(p => p.healthy).length;
+      document.getElementById('s-providers').textContent = healthy + ' / ' + state.providers.length;
+      const failovers = state.traces.reduce((acc, t) => acc + Number(t.failovers || 0), 0);
+      document.getElementById('s-failovers').textContent = failovers;
+      document.getElementById('s-cassettes').textContent = state.cassettes.length;
+
+      renderTraces();
+      renderBudgets();
+      renderProviders();
+      renderCassettes();
+    } catch (err) {
+      console.error('inspector refresh failed:', err);
+    }
+  }
+
+  document.getElementById('btn-refresh').onclick = refresh;
+  refresh();
+  setInterval(() => {
+    if (document.getElementById('auto-refresh').checked) refresh();
+  }, 2000);
+})();
+</script>
+</body>
+</html>
