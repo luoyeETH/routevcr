@@ -1,0 +1,27 @@
+# Zero-API-key offline VCR replay configuration for deterministic CI pipelines.
+# Start with: routevcr serve -config examples/ci-vcr-replay.yaml
+
+server:
+  listen: "127.0.0.1:8080"
+
+budgets:
+  default:
+    max_usd: 0.50
+    max_tokens: 250000
+    hard_stop: true
+
+vcr:
+  mode: replay
+  cassette_dir: "./cassettes"
+  instant_replay: true
+  allow_header_faults: true
+  strip_json_fields: [user, request_id]
+
+telemetry:
+  metrics_path: /metrics
+  service_name: routevcr-ci
+  trace_buffer_size: 200
+
+ui:
+  enabled: true
+  path: /ui
