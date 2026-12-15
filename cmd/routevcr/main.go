@@ -20,7 +20,7 @@ import (
 )
 
 // Version is overridden at release build time via -ldflags.
-var Version = "0.1.0"
+var Version = "0.3.4"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))

@@ -9,7 +9,7 @@ COPY go.mod ./
 COPY cmd ./cmd
 COPY internal ./internal
 
-ARG VERSION=0.1.0
+ARG VERSION=0.3.4
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath \
     -ldflags="-s -w -X main.Version=${VERSION}" \

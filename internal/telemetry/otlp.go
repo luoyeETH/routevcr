@@ -186,7 +186,7 @@ func BuildOTLPJSON(serviceName string, rec TraceRecord) ([]byte, error) {
 					{
 						"scope": map[string]any{
 							"name":    "github.com/luoyeETH/routevcr",
-							"version": "0.1.0",
+							"version": "0.3.4",
 						},
 						"spans": []map[string]any{
 							{
