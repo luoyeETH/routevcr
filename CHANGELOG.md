@@ -5,7 +5,7 @@ All notable changes to `routevcr` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0] - 2026-03-01
+## [0.1.0] - 2026-12-15
 
 ### Added
 - **Zero-dependency Go 1.25 gateway** (`CGO_ENABLED=0`, 6.9 MB static binary) with built-in YAML/JSON config loader and `${ENV:-default}` expansion.
